@@ -1,5 +1,6 @@
 # Environnement Python et caches
 .venv/
+.venv-ci/
 __pycache__/
 *.pyc
 .robocop_cache/
