@@ -1,0 +1,190 @@
+openapi: 3.1.0
+info:
+  title: API Souscriptions, ressource recharges
+  version: 1.0.0
+  description: >
+    Corrigé de l'exercice E06. Un abonné recharge son crédit, consulte l'historique
+    de ses recharges et peut annuler une recharge dans les 10 minutes qui suivent.
+servers:
+  - url: http://localhost:8000
+tags:
+  - name: Recharges
+paths:
+  /v1/abonnes/{abonne_id}/recharges:
+    parameters:
+      - $ref: '#/components/parameters/AbonneId'
+    get:
+      tags: [Recharges]
+      summary: Lister les recharges d'un abonné
+      security:
+        - OAuth2ClientCredentials: [recharges:read]
+      parameters:
+        - name: depuis
+          in: query
+          description: Date de début incluse, format AAAA-MM-JJ
+          schema: {type: string, format: date}
+        - name: jusqu_a
+          in: query
+          description: Date de fin incluse, format AAAA-MM-JJ
+          schema: {type: string, format: date}
+        - name: offset
+          in: query
+          schema: {type: integer, minimum: 0, default: 0}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 50, default: 10}
+      responses:
+        '200':
+          description: Page de recharges, de la plus récente à la plus ancienne
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PageRecharges'}
+              example:
+                elements:
+                  - {id: 31, abonne_id: 1, montant: 2000, moyen: mobile_money, statut: validee, date_recharge: '2026-10-12T09:14:00Z'}
+                total: 1
+                offset: 0
+                limit: 10
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+        '403': {$ref: '#/components/responses/Interdit'}
+        '404': {$ref: '#/components/responses/Introuvable'}
+        '422': {$ref: '#/components/responses/DonneesInvalides'}
+    post:
+      tags: [Recharges]
+      summary: Recharger le crédit d'un abonné
+      security:
+        - OAuth2ClientCredentials: [recharges:write]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RechargeCreation'}
+            example: {montant: 2000, moyen: mobile_money}
+      responses:
+        '201':
+          description: Recharge créée et créditée
+          headers:
+            Location:
+              description: URL de la recharge créée
+              schema: {type: string}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Recharge'}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+        '403': {$ref: '#/components/responses/Interdit'}
+        '404': {$ref: '#/components/responses/Introuvable'}
+        '409':
+          description: Abonné résilié ou suspendu
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Probleme'}
+        '422': {$ref: '#/components/responses/DonneesInvalides'}
+  /v1/abonnes/{abonne_id}/recharges/{recharge_id}/annulation:
+    parameters:
+      - $ref: '#/components/parameters/AbonneId'
+      - name: recharge_id
+        in: path
+        required: true
+        schema: {type: integer}
+    post:
+      tags: [Recharges]
+      summary: Annuler une recharge dans les 10 minutes
+      description: >
+        L'annulation est modélisée comme une action sur la recharge, qui conserve son historique
+        avec le statut annulee. Une suppression par DELETE ferait disparaître la trace comptable.
+      security:
+        - OAuth2ClientCredentials: [recharges:write]
+      responses:
+        '200':
+          description: Recharge annulée, crédit débité du montant
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Recharge'}
+        '401': {$ref: '#/components/responses/NonAuthentifie'}
+        '403': {$ref: '#/components/responses/Interdit'}
+        '404': {$ref: '#/components/responses/Introuvable'}
+        '409':
+          description: Délai de 10 minutes dépassé ou recharge déjà annulée
+          content:
+            application/problem+json:
+              schema: {$ref: '#/components/schemas/Probleme'}
+components:
+  parameters:
+    AbonneId:
+      name: abonne_id
+      in: path
+      required: true
+      schema: {type: integer}
+  schemas:
+    RechargeCreation:
+      type: object
+      required: [montant, moyen]
+      properties:
+        montant:
+          type: integer
+          minimum: 100
+          maximum: 100000
+          description: Montant en FCFA
+        moyen:
+          type: string
+          enum: [mobile_money, carte_prepayee, agence]
+    Recharge:
+      type: object
+      required: [id, abonne_id, montant, moyen, statut, date_recharge]
+      properties:
+        id: {type: integer}
+        abonne_id: {type: integer}
+        montant: {type: integer}
+        moyen: {type: string, enum: [mobile_money, carte_prepayee, agence]}
+        statut: {type: string, enum: [validee, annulee]}
+        date_recharge: {type: string, format: date-time}
+    PageRecharges:
+      type: object
+      required: [elements, total, offset, limit]
+      properties:
+        elements:
+          type: array
+          items: {$ref: '#/components/schemas/Recharge'}
+        total: {type: integer}
+        offset: {type: integer}
+        limit: {type: integer}
+    Probleme:
+      type: object
+      description: Erreur au format Problem Details (RFC 9457)
+      required: [type, title, status, detail]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        instance: {type: string}
+  responses:
+    NonAuthentifie:
+      description: Jeton absent, invalide ou expiré
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Probleme'}
+    Interdit:
+      description: Portée insuffisante
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Probleme'}
+    Introuvable:
+      description: Abonné ou recharge introuvable
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Probleme'}
+    DonneesInvalides:
+      description: Données invalides
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Probleme'}
+  securitySchemes:
+    OAuth2ClientCredentials:
+      type: oauth2
+      flows:
+        clientCredentials:
+          tokenUrl: /v1/token
+          scopes:
+            recharges:read: Lire les recharges
+            recharges:write: Recharger et annuler
