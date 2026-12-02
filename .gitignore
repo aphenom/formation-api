@@ -6,8 +6,11 @@ __pycache__/
 .robocop_cache/
 
 # Résultats d'exécution et journaux
-resultats/
+resultats*/
 results/
+run_*/
+fusion/
+relance/
 api.log
 output.xml
 log.html
