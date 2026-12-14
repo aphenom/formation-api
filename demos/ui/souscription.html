@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Souscrire un forfait</title>
+<style>
+  body { font-family: Calibri, Arial, sans-serif; background: #f3f4f6; color: #1f2937; margin: 0; }
+  main { max-width: 460px; margin: 48px auto; background: #fff; padding: 32px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+  h1 { margin: 0 0 4px; font-size: 24px; }
+  p.sous-titre { margin: 0 0 24px; color: #6b7280; font-size: 14px; }
+  label { display: block; font-weight: bold; margin: 16px 0 6px; }
+  input, select { width: 100%; box-sizing: border-box; padding: 10px; font-size: 16px; border: 1px solid #c9ced6; border-radius: 4px; }
+  input.invalide { border-color: #c0392b; }
+  .erreur { color: #c0392b; font-size: 14px; margin-top: 6px; min-height: 18px; }
+  button { margin-top: 24px; width: 100%; padding: 12px; font-size: 16px; font-weight: bold; color: #fff; background: #32a74b; border: 0; border-radius: 4px; cursor: pointer; }
+  #confirmation { display: none; margin-top: 24px; padding: 16px; background: #e6f4e9; border-left: 6px solid #32a74b; border-radius: 4px; }
+  .note { margin-top: 24px; font-size: 12px; color: #6b7280; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Souscrire un forfait</h1>
+  <p class="sous-titre">Formulaire de démonstration, données fictives</p>
+
+  <form id="formulaire" novalidate>
+    <label for="numero">Numéro de l'abonné</label>
+    <input id="numero" name="numero" placeholder="07 00 00 00 01" autocomplete="off">
+    <div id="erreur-numero" class="erreur"></div>
+
+    <label for="offre">Forfait</label>
+    <select id="offre" name="offre">
+      <option value="">Choisir un forfait</option>
+      <option value="1" data-prix="200">Pass Jour 500 Mo : 200 FCFA</option>
+      <option value="2" data-prix="1000">Pass Semaine 2 Go : 1 000 FCFA</option>
+      <option value="3" data-prix="5000">Pass Mois 10 Go : 5 000 FCFA</option>
+    </select>
+    <div id="erreur-offre" class="erreur"></div>
+
+    <button id="valider" type="submit">Souscrire</button>
+  </form>
+
+  <div id="confirmation" role="status"></div>
+  <p class="note">Page de démonstration pour les tests d'interface. Aucune donnée n'est envoyée.</p>
+</main>
+
+<script>
+  // Normalise un numéro ivoirien : 10 chiffres, avec ou sans +225 ou 00225, espaces acceptés.
+  function normaliser(numero) {
+    let n = numero.replace(/[\s.\-]/g, "");
+    if (n.startsWith("+225")) n = n.slice(4);
+    else if (n.startsWith("00225")) n = n.slice(5);
+    return /^\d{10}$/.test(n) ? "+225" + n : null;
+  }
+
+  document.getElementById("formulaire").addEventListener("submit", function (e) {
+    e.preventDefault();
+    const champNumero = document.getElementById("numero");
+    const champOffre = document.getElementById("offre");
+    const confirmation = document.getElementById("confirmation");
+    confirmation.style.display = "none";
+
+    const numero = normaliser(champNumero.value);
+    const offre = champOffre.options[champOffre.selectedIndex];
+    let valide = true;
+
+    document.getElementById("erreur-numero").textContent = "";
+    document.getElementById("erreur-offre").textContent = "";
+    champNumero.classList.remove("invalide");
+
+    if (!champNumero.value.trim()) {
+      document.getElementById("erreur-numero").textContent = "Le numéro est obligatoire.";
+      champNumero.classList.add("invalide"); valide = false;
+    } else if (!numero) {
+      document.getElementById("erreur-numero").textContent = "Numéro invalide : 10 chiffres attendus.";
+      champNumero.classList.add("invalide"); valide = false;
+    }
+    if (!champOffre.value) {
+      document.getElementById("erreur-offre").textContent = "Choisissez un forfait.";
+      valide = false;
+    }
+    if (!valide) return;
+
+    // Simule le temps de réponse d'un serveur : le test doit attendre, pas faire une pause fixe.
+    const bouton = document.getElementById("valider");
+    bouton.disabled = true; bouton.textContent = "Envoi en cours...";
+    setTimeout(function () {
+      confirmation.textContent = "Souscription enregistrée pour " + numero + " : " + offre.text.split(" : ")[0] + ".";
+      confirmation.style.display = "block";
+      bouton.disabled = false; bouton.textContent = "Souscrire";
+    }, 800);
+  });
+</script>
+</body>
+</html>
